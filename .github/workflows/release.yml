@@ -1,0 +1,24 @@
+name: Publish Windows download
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify release files and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "v$(jq -r .version latest.json)" = "$GITHUB_REF_NAME"
+          test "$(jq -r .sha256 latest.json)" = "$(sha256sum CocoaSetup.exe | cut -d ' ' -f 1)"
+          test "$(jq -r .size latest.json)" = "$(stat -c%s CocoaSetup.exe)"
+          gh release create "$GITHUB_REF_NAME" CocoaSetup.exe latest.json --verify-tag --title "Cocoa ${GITHUB_REF_NAME#v} for Windows" --notes-file Notes.md
+
